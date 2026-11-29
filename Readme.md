@@ -31,22 +31,24 @@ Semua data keuangan Anda—mulai dari saldo, mutasi dompet, target anggaran, hin
 ## ✨ Fitur-Fitur Utama
 
 ### 1. 🏠 Dashboard Cerdas & Terpadu (Beranda)
+- **Tampilan Responsif Desktop SaaS & Mobile-First**:
+  - **Desktop (`md:` ke atas)**: Navigasi atas 2-baris (`DesktopHeader`) dengan search bar interaktif langsung di header (`⌘K` / `Ctrl+K`), pemilih bulan, status `IndexedDB`, serta layout 2-kolom dengan Hero Card, grid Dompet & Sumber Dana, Transaksi Terbaru (pencarian & filter kategori inline), Kalender Transaksi (`Bulan` / `Minggu`), Target Anggaran Bulanan, banner privasi, dan `DesktopFooter`.
+  - **Mobile (`< md`)**: Navigasi `BottomNav` + layout 1-kolom ringkas dengan carousel dompet horizontal.
 - **Hero Kekayaan Bersih**: Tampilan total saldo likuid seluruh dompet, dilengkapi fitur sembunyikan/intip saldo (*privacy mode*) dan ringkasan arus kas bulan berjalan.
 - **Kartu Plafon Anggaran Bulanan**:
   - Real-time tracker pengeluaran vs pagu maksimal bulanan.
   - **Saran Kuota Harian (Daily Allowance)**: Menghitung sisa kuota belanja harian yang aman untuk sisa hari di bulan ini agar anggaran tidak boncos.
   - **Posisi Anggaran per Kategori**: Progress bar per pos pengeluaran lengkap dengan persentase realisasi, status waspada/aman, dan kalkulasi jatah belanja harian per kategori (`~Rp XX.XXX/hari`).
-- **Carousel Dompet Horizontal**: Kartu dompet geser dengan aksen warna/ikon unik, saldo real-time, status aktif/arsip, serta tombol cepat tambah transaksi dan pindah saldo.
-- **Kalender Transaksi Interaktif**: Kalender bulanan yang menampilkan indikator visual pengeluaran harian dan memudahkan memilih tanggal untuk melihat mutasi spesifik.
+- **Kalender Transaksi Interaktif**: Kalender bulanan & mingguan yang menampilkan indikator visual pengeluaran harian, puncak belanja, dan memudahkan memilih tanggal untuk melihat mutasi spesifik.
 
-### 2. 🔍 Pencarian Cerdas Global (Quick Search Modal)
-- Akses instan lewat tombol pencarian di header aplikasi.
+### 2. 🔍 Pencarian Cerdas Global (Desktop Header Search & Mobile Quick Search)
+- **Desktop**: Input pencarian langsung di header atas (`DesktopHeaderSearch`) dengan dropdown hasil *real-time* tepat di bawah header, filter tipe, dan shortcut `⌘K` / `Ctrl+K`.
+- **Mobile**: Akses instan lewat tombol pencarian di header aplikasi (`QuickSearchModal`).
 - **Real-Time Offline Search**: Mencari transaksi seketika berdasarkan nama, catatan, nominal, kategori, maupun dompet.
 - **Pintasan Cerdas (Smart Query Operators)**:
   - Ketik `>100k` untuk menyaring transaksi pengeluaran di atas Rp 100.000.
   - Ketik nama dompet seperti `BCA` atau `GoPay` untuk menyaring mutasi rekening tersebut secara otomatis.
-- **Pencarian Terakhir (Recent Searches)**: Menyimpan kata kunci pencarian terakhir secara lokal dengan opsi hapus satuan atau bersihkan semua.
-- **Cari Cepat Kategori**: Tombol grid kategori terpopuler lengkap dengan penghitung total frekuensi transaksi.
+- **Pencarian Terakhir (Recent Searches)**: Menyimpan kata kunci pencarian terakhir secara lokal.
 
 ### 3. 💸 Riwayat Transaksi Komprehensif
 - **Pengelompokan Tanggal Modern**: Riwayat transaksi dikelompokkan rapi per waktu (*Hari Ini*, *Kemarin*, atau tanggal spesifik).
@@ -138,13 +140,18 @@ Nyatet-gan/
 │   └── settings/page.tsx             # ⚙️ Pengaturan Tema, Backup JSON/CSV, Kategori
 │
 ├── components/                       # Komponen Antarmuka Reusable
-│   ├── budget/                       # Komponen progres pagu anggaran
-│   ├── charts/                       # ExpensePieChart (Recharts Donut)
-│   ├── layout/                       # AppShell, BottomNav, Header, MonthSelector
-│   ├── pwa/                          # ServiceWorkerRegister, InstallBanner
-│   ├── transactions/                 # QuickSearchModal, TransactionForm, TransactionItem
-│   ├── ui/                           # Button, Card, Badge, Modal, BottomSheet, NumberInput
-│   └── wallets/                      # WalletCard, TransferModal, WalletModal
+│   ├── budget/                       # DesktopBudgetView & progres pagu anggaran
+│   ├── calendar/                     # ExpenseCalendar interaktif
+│   ├── charts/                       # ExpensePieChart & IncomePieChart (Recharts Donut)
+│   ├── dashboard/                    # DesktopDashboard & DesktopCalendarCard
+│   ├── layout/                       # AppShell, DesktopHeader, DesktopFooter, Header, BottomNav
+│   ├── pwa/                          # ServiceWorkerRegister, OfflineBanner
+│   ├── reports/                      # DesktopReportsView (KPI, tren arus kas, komparatif)
+│   ├── search/                       # DesktopHeaderSearch & GlobalSearch
+│   ├── settings/                     # DesktopSettingsView (tema, backup JSON/CSV, kategori, reset)
+│   ├── transactions/                 # DesktopTransactionsView, QuickSearchModal, TransactionForm, TransactionItem
+│   ├── ui/                           # Button, Card, Badge, BottomSheet, NumberInput, MonthSelector
+│   └── wallets/                      # DesktopWalletsView, WalletCard, TransferModal, WalletModal
 │
 ├── lib/                              # Data Access & Logika Bisnis
 │   ├── db/                           # Dexie.js schema, versi database, dan seed data default

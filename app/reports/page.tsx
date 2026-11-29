@@ -25,6 +25,7 @@ import { TransactionItem } from '@/components/transactions/TransactionItem';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MonthSelector } from '@/components/ui/MonthSelector';
+import { DesktopReportsView } from '@/components/reports/DesktopReportsView';
 import { formatRupiah, formatCompactNumber } from '@/lib/utils/currency';
 import {
   formatDateDisplay,
@@ -513,7 +514,23 @@ export default function ReportsPage() {
   }, [transactions]);
 
   return (
-    <div className="flex flex-col gap-5 max-w-3xl mx-auto pb-8">
+    <>
+      {/* Desktop Analitik & Laporan View */}
+      <DesktopReportsView
+        currentMonth={currentMonth}
+        totalIncome={totalIncome}
+        totalExpense={totalExpense}
+        netSavings={netSavings}
+        prevSummary={prevSummary}
+        expenseByCategory={expenseByCategory}
+        transactions={transactions}
+        wallets={wallets}
+        categories={categoryMap}
+        isDark={isDark}
+      />
+
+      {/* Mobile Reports View */}
+      <div className="flex flex-col gap-5 max-w-3xl mx-auto pb-8 md:hidden">
       {/* 1. Header Switcher Tipe & Filter Minggu */}
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
@@ -1328,5 +1345,6 @@ export default function ReportsPage() {
         <span>Cetak / Simpan PDF Bulanan</span>
       </button>
     </div>
+    </>
   );
 }

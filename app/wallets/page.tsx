@@ -7,6 +7,7 @@ import { Wallet } from '@/lib/types';
 import { WalletCard } from '@/components/wallets/WalletCard';
 import { WalletModal } from '@/components/wallets/WalletModal';
 import { TransferModal } from '@/components/wallets/TransferModal';
+import { DesktopWalletsView } from '@/components/wallets/DesktopWalletsView';
 import { formatRupiah } from '@/lib/utils/currency';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -58,7 +59,21 @@ export default function WalletsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-5 max-w-3xl mx-auto pb-6">
+    <>
+      {/* Desktop Wallets View */}
+      <DesktopWalletsView
+        wallets={wallets}
+        totalBalance={totalBalance}
+        isBalanceHidden={isBalanceHidden}
+        toggleBalanceHidden={toggleBalanceHidden}
+        onAddNew={handleAddNew}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+        onOpenTransfer={() => setIsTransferModalOpen(true)}
+      />
+
+      {/* Mobile Wallets View */}
+      <div className="flex flex-col gap-5 max-w-3xl mx-auto pb-6 md:hidden">
       {/* 1. Header Judul & Badge Privasi */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
@@ -164,6 +179,7 @@ export default function WalletsPage() {
           Dompet yang sudah memiliki riwayat transaksi akan diarsipkan otomatis saat dihapus untuk menjaga riwayat keuangan tetap utuh.
         </span>
       </div>
+      </div>
 
       {/* Wallet Modal */}
       <WalletModal
@@ -179,6 +195,6 @@ export default function WalletsPage() {
         isOpen={isTransferModalOpen}
         onClose={() => setIsTransferModalOpen(false)}
       />
-    </div>
+    </>
   );
 }

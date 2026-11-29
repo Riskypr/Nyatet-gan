@@ -36,6 +36,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ExpenseCalendar } from '@/components/calendar/ExpenseCalendar';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { MonthSelector } from '@/components/ui/MonthSelector';
+import { DesktopDashboard } from '@/components/dashboard/DesktopDashboard';
 
 export default function DashboardPage() {
   const { wallets, totalBalance, isBalanceHidden, toggleBalanceHidden } = useWalletStore();
@@ -88,7 +89,28 @@ export default function DashboardPage() {
     : categoryBudgets.slice(0, 3);
 
   return (
-    <div className="flex flex-col gap-5 sm:gap-6 max-w-3xl mx-auto">
+    <>
+      {/* Desktop Dashboard Layout (SaaS 2-column view) */}
+      <DesktopDashboard
+        wallets={wallets}
+        totalBalance={totalBalance}
+        isBalanceHidden={isBalanceHidden}
+        toggleBalanceHidden={toggleBalanceHidden}
+        monthlySummary={monthlySummary}
+        transactions={transactions}
+        categories={categories}
+        walletMap={walletMap}
+        currentMonth={currentMonth}
+        onMonthChange={(m) => setCurrentMonth(m)}
+        overallBudget={overallBudget}
+        categoryBudgets={categoryBudgets}
+        overallDailyQuota={overallDailyQuota}
+        onOpenWalletModal={() => setIsWalletModalOpen(true)}
+        onDeleteTransaction={(id) => deleteTransaction(id)}
+      />
+
+      {/* Mobile Dashboard Layout */}
+      <div className="flex flex-col gap-5 sm:gap-6 max-w-3xl mx-auto md:hidden">
       {/* Selector Bulan Mobile (menyatu dengan konten, tidak menempel header) */}
       <MonthSelector variant="full" className="sm:hidden" />
 
@@ -583,20 +605,13 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* Floating Action Button — Desktop Only (mobile has BottomNav FAB) */}
-      <button
-        onClick={() => openTransactionModal('expense')}
-        className="hidden md:flex fixed bottom-8 right-8 z-50 w-14 h-14 rounded-2xl bg-primary text-white items-center justify-center shadow-lg shadow-primary/30 hover:scale-110 hover:shadow-xl hover:shadow-primary/40 active:scale-95 transition-all cursor-pointer group"
-        aria-label="Catat Transaksi Baru"
-      >
-        <Plus className="w-6 h-6 stroke-[2.5] group-hover:rotate-90 transition-transform duration-200" />
-      </button>
+      </div>
 
       {/* Modal Tambah Dompet Cepat */}
       <WalletModal
         isOpen={isWalletModalOpen}
         onClose={() => setIsWalletModalOpen(false)}
       />
-    </div>
+    </>
   );
 }

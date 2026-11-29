@@ -27,6 +27,11 @@ interface UIState {
   openSearch: () => void;
   closeSearch: () => void;
 
+  // Transfer Antar Dompet Modal
+  isTransferModalOpen: boolean;
+  openTransferModal: () => void;
+  closeTransferModal: () => void;
+
   // React-Toastify Helper
   showToast: (message: string, type?: 'success' | 'error' | 'info' | 'warning', options?: ToastOptions) => void;
 }
@@ -93,6 +98,11 @@ export const useUIStore = create<UIState>((set) => ({
   isSearchOpen: false,
   openSearch: () => set({ isSearchOpen: true }),
   closeSearch: () => set({ isSearchOpen: false }),
+
+  // Transfer Antar Dompet Modal
+  isTransferModalOpen: false,
+  openTransferModal: () => set({ isTransferModalOpen: true }),
+  closeTransferModal: () => set({ isTransferModalOpen: false }),
 
   showToast: (message: string, type = 'success', options?: ToastOptions) => {
     const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');

@@ -11,6 +11,7 @@ import { NumberInput } from '@/components/ui/NumberInput';
 import { Button } from '@/components/ui/Button';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { MonthSelector } from '@/components/ui/MonthSelector';
+import { DesktopBudgetView } from '@/components/budget/DesktopBudgetView';
 import { confirmWithToast } from '@/lib/utils/confirmToast';
 import { formatRupiah } from '@/lib/utils/currency';
 import {
@@ -35,7 +36,7 @@ import {
 } from 'lucide-react';
 
 export default function BudgetPage() {
-  const { currentMonth, transactions } = useTransactionStore();
+  const { currentMonth, setCurrentMonth, transactions } = useTransactionStore();
   const { showToast } = useUIStore();
 
   const [overallBudget, setOverallBudget] = useState<BudgetProgress | null>(null);
@@ -177,7 +178,24 @@ export default function BudgetPage() {
   }, [categoryBudgets, expenseCategories]);
 
   return (
-    <div className="flex flex-col gap-5 max-w-3xl mx-auto pb-8">
+    <>
+      {/* Desktop Target Anggaran View */}
+      <DesktopBudgetView
+        currentMonth={currentMonth}
+        onMonthChange={setCurrentMonth}
+        overallBudget={overallBudget}
+        categoryBudgets={categoryBudgets}
+        transactions={transactions}
+        remainingDaysCount={remainingDaysCount}
+        dailyMaxBudget={dailyMaxBudget}
+        nextUnbudgetedCategoryId={nextUnbudgetedCategoryId}
+        isCopyingPrev={isCopyingPrev}
+        onCopyPreviousMonth={handleCopyPreviousMonth}
+        onOpenModal={handleOpenModal}
+      />
+
+      {/* Mobile Target Anggaran View */}
+      <div className="flex flex-col gap-5 max-w-3xl mx-auto pb-8 md:hidden">
       {/* 1. Header Judul + Badge Bulan Aktif + Filter Bulan Mobile */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
@@ -540,6 +558,7 @@ export default function BudgetPage() {
         <CheckCircle2 className="w-3.5 h-3.5 text-secondary shrink-0" />
         <span>Perubahan otomatis tersinkronisasi offline di memori lokal.</span>
       </p>
+      </div>
 
       {/* Modal Setting Budget */}
       <BottomSheet
@@ -601,6 +620,6 @@ export default function BudgetPage() {
           </div>
         </form>
       </BottomSheet>
-    </div>
+    </>
   );
 }

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
+import { DesktopSettingsView } from '@/components/settings/DesktopSettingsView';
 import { confirmWithToast } from '@/lib/utils/confirmToast';
 import {
   Download,
@@ -203,7 +204,42 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6 max-w-3xl mx-auto pb-8">
+    <>
+      {/* Shared Hidden File Input for JSON Restore */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileChange}
+        accept=".json,application/json"
+        className="hidden"
+      />
+
+      {/* Desktop Pengaturan & Backup View */}
+      <DesktopSettingsView
+        theme={theme}
+        setTheme={setTheme}
+        wallets={wallets}
+        transactions={transactions}
+        categories={categories}
+        expenseCategories={expenseCategories}
+        incomeCategories={incomeCategories}
+        activeCatTab={activeCatTab}
+        setActiveCatTab={setActiveCatTab}
+        txCountByCategory={txCountByCategory}
+        isExporting={isExporting}
+        isImporting={isImporting}
+        onExportJson={handleExport}
+        onTriggerImport={() => fileInputRef.current?.click()}
+        onOpenCatModal={() => {
+          setCatType(activeCatTab);
+          setIsCatModalOpen(true);
+        }}
+        onDeleteCategory={handleDeleteCategory}
+        onReloadCategories={loadCategories}
+      />
+
+      {/* Mobile Settings View */}
+      <div className="flex flex-col gap-6 max-w-3xl mx-auto pb-8 md:hidden">
       {/* 1. Header Judul + Badge Offline-First */}
       <div className="flex flex-col gap-1.5">
         <span className="inline-flex items-center gap-1.5 self-start px-2.5 py-1 rounded-full bg-secondary/15 text-secondary text-[10px] font-bold uppercase tracking-wider">
@@ -404,13 +440,6 @@ export default function SettingsPage() {
               <span>Cadangkan Data (Export JSON)</span>
             </Button>
 
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileChange}
-              accept=".json,application/json"
-              className="hidden"
-            />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -555,6 +584,7 @@ export default function SettingsPage() {
           Offline-First Personal Finance Tracker. Seluruh data tersimpan aman di penyimpanan lokal browser (IndexedDB) tanpa dikirim ke server luar.
         </p>
       </div>
+      </div>
 
       {/* Modal Tambah Kategori */}
       <BottomSheet
@@ -639,6 +669,6 @@ export default function SettingsPage() {
           </div>
         </form>
       </BottomSheet>
-    </div>
+    </>
   );
 }

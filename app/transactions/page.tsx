@@ -8,6 +8,7 @@ import { categoryService } from '@/lib/services/categoryService';
 import { transactionService } from '@/lib/services/transactionService';
 import { Transaction, Category } from '@/lib/types';
 import { TransactionItem } from '@/components/transactions/TransactionItem';
+import { DesktopTransactionsView } from '@/components/transactions/DesktopTransactionsView';
 import {
   TransactionSearchBar,
   FilterState,
@@ -37,6 +38,7 @@ export default function TransactionsPage() {
   const { wallets } = useWalletStore();
   const {
     currentMonth,
+    setCurrentMonth,
     deleteTransaction,
     transactions: storeTransactions,
   } = useTransactionStore();
@@ -139,7 +141,22 @@ export default function TransactionsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-4 max-w-3xl mx-auto pb-8">
+    <>
+      {/* Desktop Transactions & Mutasi View */}
+      <DesktopTransactionsView
+        filteredTransactions={filteredTransactions}
+        categories={categories}
+        categoryMap={categoryMap}
+        wallets={wallets}
+        walletMap={walletMap}
+        currentMonth={currentMonth}
+        onMonthChange={setCurrentMonth}
+        filters={filters}
+        onFiltersChange={setFilters}
+      />
+
+      {/* Mobile Transactions View */}
+      <div className="flex flex-col gap-4 max-w-3xl mx-auto pb-8 md:hidden">
       {/* 1. Header Judul & Badge */}
       <div className="flex items-start justify-between gap-2">
         <div>
@@ -347,6 +364,7 @@ export default function TransactionsPage() {
           </p>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

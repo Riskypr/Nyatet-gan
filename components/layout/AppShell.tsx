@@ -6,7 +6,8 @@ import { seedInitialDataIfNeeded } from '@/lib/db/seed';
 import { useWalletStore } from '@/lib/stores/walletStore';
 import { useTransactionStore } from '@/lib/stores/transactionStore';
 import { useUIStore } from '@/lib/stores/uiStore';
-import { Sidebar } from './Sidebar';
+import { DesktopHeader } from './DesktopHeader';
+import { DesktopFooter } from './DesktopFooter';
 import { Header } from './Header';
 import { BottomNav } from './BottomNav';
 import { ToastContainer } from 'react-toastify';
@@ -14,6 +15,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { TransactionForm } from '@/components/transactions/TransactionForm';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
 import { QuickSearchModal } from '@/components/transactions/QuickSearchModal';
+import { TransferModal } from '@/components/wallets/TransferModal';
 import { confirmWithToast } from '@/lib/utils/confirmToast';
 import { transactionService } from '@/lib/services/transactionService';
 import { Transaction } from '@/lib/types';
@@ -39,6 +41,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     isDetailModalOpen,
     detailTransaction,
     closeTransactionDetail,
+    openSearch,
+    isTransferModalOpen,
+    closeTransferModal,
     showToast,
   } = useUIStore();
 
@@ -93,6 +98,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [editingTransactionId, editingTransactionData]);
 
+  // Shortcut keyboard Cmd+K / Ctrl+K untuk Quick Search (mobile; desktop ditangani langsung oleh DesktopHeaderSearch)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (window.innerWidth < 768) {
+          e.preventDefault();
+          openSearch();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [openSearch]);
+
   if (!isDbReady) {
     return (
       <div className="min-h-screen bg-bg flex flex-col items-center justify-center p-4">
@@ -108,7 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-bg text-text-primary flex flex-col md:flex-row antialiased">
+    <div className="min-h-screen bg-bg text-text-primary flex flex-col antialiased">
       {/* PWA Service Worker Registration */}
       <ServiceWorkerRegister />
 
@@ -118,14 +137,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         toastClassName="!rounded-2xl !font-sans"
       />
 
-      {/* Desktop Sidebar */}
-      <Sidebar />
+      {/* Desktop Two-Tier Top Navigation */}
+      <DesktopHeader />
+
+      {/* Mobile Header */}
+      <Header />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-6">
-        <Header />
+      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
         <OfflineBanner />
-        <main key={pathname} className="motion-enter flex-1 p-4 sm:p-6 max-w-5xl w-full mx-auto">{children}</main>
+        <main key={pathname} className="motion-enter flex-1 p-4 sm:p-6 max-w-[1280px] w-full mx-auto">{children}</main>
+        <DesktopFooter />
       </div>
 
       {/* Mobile Bottom Navigation */}
@@ -183,6 +205,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Global Quick Search Overlay */}
       <QuickSearchModal />
+
+      {/* Global Transfer Antar Dompet Modal */}
+      <TransferModal
+        isOpen={isTransferModalOpen}
+        onClose={closeTransferModal}
+      />
     </div>
   );
 }
