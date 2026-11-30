@@ -26,9 +26,10 @@ import {
   Banknote,
   Calendar,
 } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, subMonths, startOfMonth, endOfMonth, startOfYear, endOfYear } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import { transactionService } from '@/lib/services/transactionService';
+import { categoryService } from '@/lib/services/categoryService';
 import { useUIStore } from '@/lib/stores/uiStore';
 import {
   Category,
@@ -78,6 +79,122 @@ export function DesktopReportsView({
 }: DesktopReportsViewProps) {
   const { showToast } = useUIStore();
   const [rangePreset, setRangePreset] = useState<RangePreset>('month');
+
+  // Range-specific aggregated data (null = use props / current month)
+  const [rangeData, setRangeData] = useState<{
+    totalIncome: number;
+    totalExpense: number;
+    netSavings: number;
+    expenseByCategory: ExpenseByCategorySummary[];
+    transactions: Transaction[];
+    label: string;
+  } | null>(null);
+  const [rangeLoading, setRangeLoading] = useState(false);
+
+  useEffect(() => {
+    if (rangePreset === 'month') {
+      setRangeData(null);
+      setRangeLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setRangeLoading(true);
+
+    const fetchRange = async () => {
+      let startDate: string;
+      let endDate: string;
+      let label: string;
+
+      if (rangePreset === '3months') {
+        // Last 3 months including current
+        const anchor = parseISO(`${currentMonth}-01`);
+        const start = startOfMonth(subMonths(anchor, 2));
+        const end = endOfMonth(anchor);
+        startDate = format(start, 'yyyy-MM-dd');
+        endDate = format(end, 'yyyy-MM-dd');
+        label = `${format(start, 'MMM', { locale: idLocale })} – ${format(end, 'MMM yyyy', { locale: idLocale })}`;
+      } else {
+        // Full year of currentMonth's year
+        const year = parseInt(currentMonth.split('-')[0], 10);
+        const anchor = new Date(year, 0, 1);
+        startDate = format(startOfYear(anchor), 'yyyy-MM-dd');
+        endDate = format(endOfYear(anchor), 'yyyy-MM-dd');
+        label = `Tahun ${year}`;
+      }
+
+      const txs = await transactionService.filter({ startDate, endDate });
+
+      let calcIncome = 0;
+      let calcExpense = 0;
+      const categoryAmountMap = new Map<string, { amount: number; count: number }>();
+
+      for (const tx of txs) {
+        const isInternalTransfer = Boolean(tx.transferPairId && tx.toWalletId);
+        if (isInternalTransfer) continue;
+
+        if (tx.type === 'income') {
+          calcIncome += tx.amount;
+        } else if (tx.type === 'expense') {
+          calcExpense += tx.amount;
+          const existing = categoryAmountMap.get(tx.categoryId) || { amount: 0, count: 0 };
+          existing.amount += tx.amount;
+          existing.count += 1;
+          categoryAmountMap.set(tx.categoryId, existing);
+        }
+      }
+
+      const calcNet = calcIncome - calcExpense;
+
+      // Build expenseByCategory from aggregated data
+      const expCats = await categoryService.getAll('expense');
+      const catLookup = new Map(expCats.map((c) => [c.id, c]));
+      const calcExpenseByCategory: ExpenseByCategorySummary[] = [];
+      categoryAmountMap.forEach((val, catId) => {
+        const cat = catLookup.get(catId);
+        const percentage = calcExpense > 0 ? Math.round((val.amount / calcExpense) * 100) : 0;
+        calcExpenseByCategory.push({
+          categoryId: catId,
+          categoryName: cat?.name || 'Kategori Lain',
+          categoryIcon: cat?.icon || 'Tag',
+          color: cat?.color || '#A8562D',
+          totalAmount: val.amount,
+          percentage,
+          count: val.count,
+        });
+      });
+      calcExpenseByCategory.sort((a, b) => b.totalAmount - a.totalAmount);
+
+      if (!cancelled) {
+        setRangeData({
+          totalIncome: calcIncome,
+          totalExpense: calcExpense,
+          netSavings: calcNet,
+          expenseByCategory: calcExpenseByCategory,
+          transactions: txs,
+          label,
+        });
+        setRangeLoading(false);
+      }
+    };
+
+    fetchRange().catch(() => {
+      if (!cancelled) setRangeLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [rangePreset, currentMonth, transactions]);
+
+  // Display values: use rangeData when a non-month preset is active
+  const displayIncome = rangeData?.totalIncome ?? totalIncome;
+  const displayExpense = rangeData?.totalExpense ?? totalExpense;
+  const displayNet = rangeData?.netSavings ?? netSavings;
+  const displayTransactions = rangeData?.transactions ?? transactions;
+  const displayExpenseByCat = rangeData?.expenseByCategory ?? expenseByCategory;
+  const displayLabel = rangeData?.label ?? formatMonthYear(currentMonth);
+
   const [comparativeRows, setComparativeRows] = useState<
     Array<{
       monthKey: string;
@@ -123,27 +240,28 @@ export function DesktopReportsView({
   }, [currentMonth, transactions]);
 
   const savingsRate = useMemo(
-    () => (totalIncome > 0 ? Math.round((netSavings / totalIncome) * 1000) / 10 : 0),
-    [totalIncome, netSavings]
+    () => (displayIncome > 0 ? Math.round((displayNet / displayIncome) * 1000) / 10 : 0),
+    [displayIncome, displayNet]
   );
 
-  // Month-over-month deltas
+  // Month-over-month deltas (only meaningful for single-month view)
   const incomeDeltaPct = useMemo(() => {
+    if (rangePreset !== 'month') return null;
     const prev = prevSummary?.totalIncome || 0;
     if (prev <= 0) return null;
-    return (((totalIncome - prev) / prev) * 100).toFixed(1);
-  }, [totalIncome, prevSummary]);
+    return (((displayIncome - prev) / prev) * 100).toFixed(1);
+  }, [displayIncome, prevSummary, rangePreset]);
 
   const expenseDeltaPct = useMemo(() => {
+    if (rangePreset !== 'month') return null;
     const prev = prevSummary?.totalExpense || 0;
     if (prev <= 0) return null;
-    return (((totalExpense - prev) / prev) * 100).toFixed(1);
-  }, [totalExpense, prevSummary]);
+    return (((displayExpense - prev) / prev) * 100).toFixed(1);
+  }, [displayExpense, prevSummary, rangePreset]);
 
-  // Weekly / Daily Timeline Bars for Tren Arus Kas
+  // Weekly / Monthly Timeline Bars for Tren Arus Kas
   const timelineBars = useMemo(() => {
-    const weeks = getWeeksForMonth(currentMonth).filter((w) => w.id !== 'all');
-    const nonTransferTxs = transactions.filter((tx) => {
+    const nonTransferTxs = displayTransactions.filter((tx) => {
       const cat = categories.get(tx.categoryId);
       const isTr =
         (tx.transferPairId && tx.toWalletId) ||
@@ -152,18 +270,64 @@ export function DesktopReportsView({
       return !isTr;
     });
 
-    const bars = weeks.map((w, idx) => {
+    if (rangePreset === 'month') {
+      const weeks = getWeeksForMonth(currentMonth).filter((w) => w.id !== 'all');
+      const bars = weeks.map((w, idx) => {
+        let inc = 0;
+        let exp = 0;
+        nonTransferTxs.forEach((tx) => {
+          if (tx.date >= w.startDate && tx.date <= w.endDate) {
+            if (tx.type === 'income') inc += tx.amount;
+            else if (tx.type === 'expense') exp += tx.amount;
+          }
+        });
+        return {
+          id: w.id,
+          label: `M${idx + 1} (${w.startDay}-${w.endDay})`,
+          income: inc,
+          expense: exp,
+        };
+      });
+
+      const maxVal = Math.max(...bars.flatMap((b) => [b.income, b.expense]), 1);
+      return { bars, maxVal };
+    }
+
+    // Monthly buckets for '3months' or 'year'
+    const monthKeys: string[] = [];
+    if (rangePreset === '3months') {
+      monthKeys.push(
+        getPreviousMonth(getPreviousMonth(currentMonth)),
+        getPreviousMonth(currentMonth),
+        currentMonth
+      );
+    } else {
+      const year = currentMonth.split('-')[0];
+      for (let m = 1; m <= 12; m++) {
+        monthKeys.push(`${year}-${String(m).padStart(2, '0')}`);
+      }
+    }
+
+    const bars = monthKeys.map((mk) => {
       let inc = 0;
       let exp = 0;
       nonTransferTxs.forEach((tx) => {
-        if (tx.date >= w.startDate && tx.date <= w.endDate) {
+        if (tx.date.startsWith(mk)) {
           if (tx.type === 'income') inc += tx.amount;
           else if (tx.type === 'expense') exp += tx.amount;
         }
       });
+      let shortLabel = mk;
+      try {
+        shortLabel = format(parseISO(`${mk}-01`), rangePreset === '3months' ? 'MMM yyyy' : 'MMM', {
+          locale: idLocale,
+        });
+      } catch {
+        // ignore
+      }
       return {
-        id: w.id,
-        label: `M${idx + 1} (${w.startDay}-${w.endDay})`,
+        id: mk,
+        label: shortLabel,
         income: inc,
         expense: exp,
       };
@@ -171,11 +335,11 @@ export function DesktopReportsView({
 
     const maxVal = Math.max(...bars.flatMap((b) => [b.income, b.expense]), 1);
     return { bars, maxVal };
-  }, [currentMonth, transactions, categories]);
+  }, [currentMonth, displayTransactions, categories, rangePreset]);
 
   // Highlight biggest income/expense event for the insight banner
   const highlightEvent = useMemo(() => {
-    const nonTransferTxs = transactions.filter((tx) => {
+    const nonTransferTxs = displayTransactions.filter((tx) => {
       const cat = categories.get(tx.categoryId);
       return !(
         (tx.transferPairId && tx.toWalletId) ||
@@ -214,11 +378,11 @@ export function DesktopReportsView({
       };
     }
     return null;
-  }, [transactions, categories]);
+  }, [displayTransactions, categories]);
 
   // Wallet usage analysis (based on expense transactions)
   const walletAnalytics = useMemo(() => {
-    const expenseTxs = transactions.filter((tx) => {
+    const expenseTxs = displayTransactions.filter((tx) => {
       const cat = categories.get(tx.categoryId);
       const isTr =
         (tx.transferPairId && tx.toWalletId) ||
@@ -271,11 +435,11 @@ export function DesktopReportsView({
         };
       })
       .slice(0, 3);
-  }, [wallets, transactions, categories]);
+  }, [wallets, displayTransactions, categories]);
 
   const handleExportCSV = () => {
     const header = ['Kategori', 'Total Pengeluaran', 'Persentase', 'Jumlah Transaksi'];
-    const rows = expenseByCategory.map((c) => [
+    const rows = displayExpenseByCat.map((c) => [
       `"${c.categoryName.replace(/"/g, '""')}"`,
       c.totalAmount,
       `${c.percentage}%`,
@@ -286,7 +450,13 @@ export function DesktopReportsView({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `nyatet-gan-laporan-${currentMonth || toISODateOnly()}.csv`);
+    const suffix =
+      rangePreset === 'month'
+        ? currentMonth || toISODateOnly()
+        : rangePreset === '3months'
+          ? `${currentMonth}-3bulan`
+          : `tahun-${currentMonth.split('-')[0]}`;
+    link.setAttribute('download', `nyatet-gan-laporan-${suffix}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -373,7 +543,7 @@ export function DesktopReportsView({
       </div>
 
       {/* 2. Top 4-Column KPI Row */}
-      <div className="grid grid-cols-12 gap-4">
+      <div className={cn('grid grid-cols-12 gap-4 transition-opacity', rangeLoading && 'opacity-60')}>
         {/* Card 1: Total Pemasukan */}
         <div className="col-span-3 bg-surface rounded-2xl border border-border/80 shadow-xs p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between">
@@ -383,14 +553,16 @@ export function DesktopReportsView({
             </div>
           </div>
           <p className="text-2xl font-extrabold text-text-primary tracking-tight">
-            {formatRupiah(totalIncome)}
+            {formatRupiah(displayIncome)}
           </p>
           <p className="text-[11px] font-semibold text-secondary flex items-center gap-1">
             <TrendingUp className="w-3 h-3" />
             <span>
               {incomeDeltaPct !== null
                 ? `${Number(incomeDeltaPct) >= 0 ? '+' : ''}${incomeDeltaPct}% vs bulan lalu`
-                : 'Periode berjalan'}
+                : rangePreset === 'month'
+                  ? 'Periode berjalan'
+                  : displayLabel}
             </span>
           </p>
         </div>
@@ -404,7 +576,7 @@ export function DesktopReportsView({
             </div>
           </div>
           <p className="text-2xl font-extrabold text-text-primary tracking-tight">
-            {formatRupiah(totalExpense)}
+            {formatRupiah(displayExpense)}
           </p>
           <p
             className={cn(
@@ -418,7 +590,9 @@ export function DesktopReportsView({
             <span>
               {expenseDeltaPct !== null
                 ? `${Number(expenseDeltaPct) <= 0 ? '' : '+'}${expenseDeltaPct}% vs bulan lalu`
-                : 'Periode berjalan'}
+                : rangePreset === 'month'
+                  ? 'Periode berjalan'
+                  : displayLabel}
             </span>
           </p>
         </div>
@@ -438,12 +612,12 @@ export function DesktopReportsView({
             </div>
           </div>
           <p className="text-2xl font-extrabold text-white tracking-tight">
-            {netSavings >= 0 ? '+' : '-'}
-            {formatRupiah(Math.abs(netSavings))}
+            {displayNet >= 0 ? '+' : '-'}
+            {formatRupiah(Math.abs(displayNet))}
           </p>
           <p className="text-[11px] font-semibold text-sky-200 flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3" />
-            <span>{netSavings >= 0 ? 'Surplus Arus Kas Aman' : 'Defisit Arus Kas'}</span>
+            <span>{displayNet >= 0 ? 'Surplus Arus Kas Aman' : 'Defisit Arus Kas'}</span>
           </p>
         </div>
 
@@ -489,10 +663,10 @@ export function DesktopReportsView({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-text-primary capitalize">
-                Tren Arus Kas ({formatMonthYear(currentMonth)})
+                Tren Arus Kas ({displayLabel})
               </h3>
               <p className="text-[11px] text-text-secondary">
-                Volatilitas pemasukan dan pengeluaran per periode mingguan
+                Volatilitas pemasukan dan pengeluaran {rangePreset === 'month' ? 'per periode mingguan' : 'per periode bulanan'}
               </p>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-medium text-text-secondary shrink-0">
@@ -582,14 +756,14 @@ export function DesktopReportsView({
             </Link>
           </div>
 
-          {expenseByCategory.length > 0 ? (
+          {displayExpenseByCat.length > 0 ? (
             <div className="grid grid-cols-12 gap-3 items-center my-auto">
               {/* Donut */}
               <div className="col-span-5 h-40 relative">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
-                      data={expenseByCategory.slice(0, 6)}
+                      data={displayExpenseByCat.slice(0, 6)}
                       dataKey="totalAmount"
                       nameKey="categoryName"
                       innerRadius={44}
@@ -598,7 +772,7 @@ export function DesktopReportsView({
                       stroke={isDark ? '#262B30' : '#FFFFFF'}
                       strokeWidth={2}
                     >
-                      {expenseByCategory.slice(0, 6).map((entry, idx) => (
+                      {displayExpenseByCat.slice(0, 6).map((entry, idx) => (
                         <Cell
                           key={entry.categoryId}
                           fill={entry.color || DONUT_COLORS[idx % DONUT_COLORS.length]}
@@ -619,14 +793,14 @@ export function DesktopReportsView({
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                   <span className="text-[9px] text-text-muted">Total Belanja</span>
                   <span className="text-xs font-extrabold text-text-primary">
-                    {formatCompactNumber(totalExpense)}
+                    {formatCompactNumber(displayExpense)}
                   </span>
                 </div>
               </div>
 
               {/* Legend */}
               <div className="col-span-7 flex flex-col gap-2">
-                {expenseByCategory.slice(0, 4).map((cat, idx) => (
+                {displayExpenseByCat.slice(0, 4).map((cat, idx) => (
                   <div
                     key={cat.categoryId}
                     className="flex items-center justify-between gap-2 rounded-xl bg-surface-alt/40 px-2.5 py-2 text-xs"
@@ -662,7 +836,7 @@ export function DesktopReportsView({
 
           <div className="flex items-center justify-between text-[11px] pt-2 border-t border-border/60">
             <span className="text-text-muted">
-              {expenseByCategory.length} Kategori tercatat bulan ini
+              {displayExpenseByCat.length} Kategori tercatat {rangePreset === 'month' ? 'bulan ini' : 'pada periode ini'}
             </span>
             <Link href="/budget" className="font-bold text-primary hover:underline">
               Kelola Pos Kategori
@@ -769,7 +943,7 @@ export function DesktopReportsView({
             </p>
           </div>
           <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-secondary text-[10px] font-bold">
-            {netSavings >= 0 ? 'Arus Kas Positif' : 'Perlu Evaluasi'}
+            {displayNet >= 0 ? 'Arus Kas Positif' : 'Perlu Evaluasi'}
           </span>
         </div>
 
