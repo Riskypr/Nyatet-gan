@@ -659,7 +659,7 @@ export function DesktopReportsView({
       {/* 3. Middle Two-Column Charts */}
       <div className="grid grid-cols-12 gap-5 items-stretch">
         {/* Left: Tren Arus Kas Harian / Mingguan (7 cols) */}
-        <div className="col-span-12 lg:col-span-7 bg-surface rounded-2xl border border-border/80 shadow-xs p-5 flex flex-col justify-between gap-4">
+        <div className="col-span-12 lg:col-span-7 min-w-0 overflow-hidden bg-surface rounded-2xl border border-border/80 shadow-xs p-5 flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-text-primary capitalize">
@@ -682,41 +682,70 @@ export function DesktopReportsView({
           </div>
 
           {/* Bar Chart */}
-          <div className="flex items-end justify-between gap-4 h-44 pt-6 pb-2 px-2 border-b border-border/60">
+          <div
+            className={cn(
+              'flex items-end justify-between h-44 pt-7 pb-2 px-1 border-b border-border/60',
+              rangePreset === 'year' ? 'gap-1' : 'gap-4 px-2'
+            )}
+          >
             {timelineBars.bars.map((bar) => {
               const incH = Math.round((bar.income / timelineBars.maxVal) * 110);
               const expH = Math.round((bar.expense / timelineBars.maxVal) * 110);
+              const isCompact = rangePreset === 'year';
               return (
-                <div key={bar.id} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                  <div className="flex items-end gap-1.5 h-[120px]">
+                <div
+                  key={bar.id}
+                  className="flex-1 min-w-0 flex flex-col items-center gap-2 h-full justify-end"
+                >
+                  <div className={cn('flex items-end h-[120px]', isCompact ? 'gap-0.5' : 'gap-1.5')}>
                     {/* Income Bar */}
-                    <div className="flex flex-col items-center gap-1">
+                    <div className="relative group flex flex-col items-center gap-1">
                       {bar.income > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-md bg-secondary text-white text-[9px] font-bold whitespace-nowrap">
+                        <span
+                          className={cn(
+                            'px-1.5 py-0.5 rounded-md bg-secondary text-white text-[9px] font-bold whitespace-nowrap',
+                            isCompact &&
+                              'absolute -top-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 pointer-events-none z-10 shadow-xs transition-opacity'
+                          )}
+                        >
                           +{formatCompactNumber(bar.income)}
                         </span>
                       )}
                       <div
-                        className="w-4 rounded-t-md bg-secondary transition-all duration-500"
+                        className={cn(
+                          'rounded-t-md bg-secondary transition-all duration-500',
+                          isCompact ? 'w-2.5' : 'w-4'
+                        )}
                         style={{ height: `${Math.max(bar.income > 0 ? 8 : 3, incH)}px` }}
                         title={`Pemasukan: ${formatRupiah(bar.income)}`}
                       />
                     </div>
                     {/* Expense Bar */}
-                    <div className="flex flex-col items-center gap-1">
+                    <div className="relative group flex flex-col items-center gap-1">
                       {bar.expense > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/60 text-primary text-[9px] font-bold whitespace-nowrap">
+                        <span
+                          className={cn(
+                            'px-1.5 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/60 text-primary text-[9px] font-bold whitespace-nowrap',
+                            isCompact &&
+                              'absolute -top-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 pointer-events-none z-10 shadow-xs transition-opacity'
+                          )}
+                        >
                           -{formatCompactNumber(bar.expense)}
                         </span>
                       )}
                       <div
-                        className="w-4 rounded-t-md bg-[#38BDF8] transition-all duration-500"
+                        className={cn(
+                          'rounded-t-md bg-[#38BDF8] transition-all duration-500',
+                          isCompact ? 'w-2.5' : 'w-4'
+                        )}
                         style={{ height: `${Math.max(bar.expense > 0 ? 8 : 3, expH)}px` }}
                         title={`Pengeluaran: ${formatRupiah(bar.expense)}`}
                       />
                     </div>
                   </div>
-                  <span className="text-[10px] font-medium text-text-muted">{bar.label}</span>
+                  <span className="text-[10px] font-medium text-text-muted truncate max-w-full">
+                    {bar.label}
+                  </span>
                 </div>
               );
             })}
